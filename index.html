@@ -101,7 +101,7 @@ function seed(){
  log:['Создан профиль']};}
 let S;try{S=JSON.parse(localStorage.getItem('pawcare'))||seed()}catch(e){S=seed()}
 function save(){try{localStorage.setItem('pawcare'+(UID?'_'+UID:''),JSON.stringify(S))}catch(e){if(!sb)toast('Не хватает места: загрузите фото поменьше')}
- if(sb&&UID){clearTimeout(SAVET);SAVET=setTimeout(async()=>{const r=await sb.from('app_data').upsert({user_id:UID,data:{...S,ads:[]},updated_at:new Date().toISOString()});if(r.error)toast('Не удалось сохранить в облако')},700)}}
+ if(sb&&UID){clearTimeout(SAVET);SAVET=setTimeout(async()=>{const r=await sb.from('app_data').upsert({user_id:UID,data:{...S,ads:[]},updated_at:new Date().toISOString()});if(r.error)toast('Облако: '+r.error.message,9000)},700)}}
 function log(t,link){S.log.unshift(fmt(iso(0))+' — '+t);S.log=S.log.slice(0,40);if(link)S.notes.unshift({id:uid(),t,link,read:false});save()}
 const pet=id=>S.pets.find(p=>p.id==id);const pn=id=>pet(id)?.name||'Все питомцы';
 const st=e=>e.done?'выполнено':e.date<iso(0)?'просрочено':'запланировано';
@@ -115,7 +115,7 @@ const petCard=p=>`<a class="card pc" href="#/pet/${p.id}">${av(p)}<b>${E(p.name)
 const adCard=a=>`<div class=card>${a.photo?`<img class=ph src="${a.photo}" alt="">`:`<div class=ph>${a.kind=='Кошка'||a.kind=='Кот'?'🐱':'🐶'}</div>`}<h3>${E(a.name)} <span class=pill>${E(a.status)}</span></h3><div class=mu>${E(a.age)} · ${E(a.breed)} · ${E(a.city)}, ${E(a.dist)} район</div><p>${E(a.desc)}</p><div class=mu>${fmt(a.date)}</div><p><button class="btn s sm" data-a=ad data-v="${a.id}">Подробнее</button> <button class="btn s sm" data-a=favAd data-v="${a.id}">${S.fav.ad.includes(a.id)?'♥ В избранном':'♡ В избранное'}</button></p></div>`;
 const NAV=[['','Главная','🏠'],['pets','Питомцы','🐾'],['cal','Календарь здоровья','📅'],['notes','Уведомления','🔔'],['map','Карта клиник','📍'],['sos','Скорая помощь','🚑'],['kit','Аптечка','🧰'],['deeds','Добрые дела','💚'],['news','Новости и мероприятия','📰'],['me','Личный кабинет','👤'],['about','О проекте','ℹ️']];
 const MOB=[['','Главная','🏠'],['pets','Питомцы','🐾'],['map','Карта','📍'],['deeds','Объявления','💚'],['me','Профиль','👤']];
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200)}
+function toast(t,ms=2200){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),ms)}
 function openM(h){$('modal').innerHTML=`<div class=ov data-a=bg><div class=md>${h}<p><button class="btn s sm" data-a=close>Закрыть</button></p></div></div>`}
 function closeM(){$('modal').innerHTML=''}
 function $(i){return document.getElementById(i)}
@@ -245,7 +245,7 @@ async function doAuth(f,mode){const v=Object.fromEntries(new FormData(f)),m=docu
  if(r.error)return m.textContent='Ошибка: '+r.error.message;
  if(!r.data.session)return m.textContent='Проверьте почту, подтвердите адрес и войдите.';
  await enter(r.data.session.user,v.name)}
-async function enter(u,name){UID=u.id;const{data}=await sb.from('app_data').select('data').eq('user_id',UID).maybeSingle();
+async function enter(u,name){UID=u.id;const{data,error:le}=await sb.from('app_data').select('data').eq('user_id',UID).maybeSingle();if(le)toast('Облако: '+le.message,9000);
  if(data&&data.data)S=data.data;else{S={...seed(),pets:[],ev:[],docs:[],kit:{},fav:{clinic:[],ad:[],ev:[]},notes:[{id:uid(),t:'Добро пожаловать в PAWCARE! Добавьте первого питомца.',link:'#/pets',read:false}],log:['Аккаунт создан'],user:{name:name||u.user_metadata?.name||u.email.split('@')[0],phone:'',email:u.email,photo:null}};save()}
  await loadAds();document.getElementById('auth')?.remove();render()}
 async function loadAds(){const{data}=await sb.from('ads').select('*').order('created_at',{ascending:false});S.ads=[...(data||[]).map(r=>({...r.data,id:r.id,own:r.owner==UID})),...seed().ads]}
