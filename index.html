@@ -68,6 +68,7 @@ input[type=checkbox]{width:auto}textarea{min-height:80px}label{display:block;mar
 </div>
 <nav class="bot" id="bot"></nav>
 <div id="modal"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const T=new Date();T.setHours(12);
@@ -95,7 +96,8 @@ function seed(){
  notes:[{id:uid(),t:'Добро пожаловать в PAWCARE! Данные в приложении демонстрационные.',link:'#/',read:false}],
  log:['Создан профиль']};}
 let S;try{S=JSON.parse(localStorage.getItem('pawcare'))||seed()}catch(e){S=seed()}
-function save(){try{localStorage.setItem('pawcare',JSON.stringify(S))}catch(e){toast('Не хватает места: загрузите фото поменьше')}}
+function save(){try{localStorage.setItem('pawcare'+(UID?'_'+UID:''),JSON.stringify(S))}catch(e){if(!sb)toast('Не хватает места: загрузите фото поменьше')}
+ if(sb&&UID){clearTimeout(SAVET);SAVET=setTimeout(async()=>{const r=await sb.from('app_data').upsert({user_id:UID,data:S,updated_at:new Date().toISOString()});if(r.error)toast('Не удалось сохранить в облако')},700)}}
 function log(t,link){S.log.unshift(fmt(iso(0))+' — '+t);S.log=S.log.slice(0,40);if(link)S.notes.unshift({id:uid(),t,link,read:false});save()}
 const pet=id=>S.pets.find(p=>p.id==id);const pn=id=>pet(id)?.name||'Все питомцы';
 const st=e=>e.done?'выполнено':e.date<iso(0)?'просрочено':'запланировано';
@@ -184,9 +186,9 @@ R.me=()=>{const u=S.user;return`<h1>Личный кабинет</h1><div class="
  <h2>Избранные животные и мероприятия</h2>${S.ads.filter(a=>S.fav.ad.includes(a.id)).map(a=>`<div class="card ev"><b>${E(a.name)}</b><button class="btn s sm" data-a=ad data-v=${a.id}>Открыть</button></div>`).join('')}${S.events.filter(e=>S.fav.ev.includes(e.id)).map(e=>`<div class=card>${E(e.title)} · ${fmt(e.date)}</div>`).join('')}
  <h2>История действий</h2><div class=card>${S.log.map(l=>`<div class=mu>${E(l)}</div>`).join('')}</div>
  <h2>Настройки</h2><div class=card><label><input type=checkbox ${S.set?.rem===false?'':'checked'} data-a=setRem> Напоминания о процедурах</label></div>
- <p><button class="btn s" data-a=reseed>Сбросить к демо-данным</button> <button class="btn r" data-a=wipe>Очистить всё</button></p>`};
+ <p><button class="btn s" data-a=logout>Выйти из аккаунта</button> <button class="btn s" data-a=reseed>Сбросить к демо-данным</button> <button class="btn r" data-a=wipe>Очистить всё</button></p>`};
 const ACT={
- close:()=>closeM(),bg:(v,el,e)=>{if(e.target==el)closeM()},addPet:()=>petForm(),editPet:v=>petForm(v),
+ logout:async()=>{if(sb)await sb.auth.signOut();location.reload()},close:()=>closeM(),bg:(v,el,e)=>{if(e.target==el)closeM()},addPet:()=>petForm(),editPet:v=>petForm(v),
  delPet:v=>openM(`<h2>Удалить ${E(pn(v))}?</h2><p>Будут удалены события и документы питомца.</p><button class="btn r" data-a=delPet2 data-v=${v}>Да, удалить</button>`),
  delPet2:v=>{const n=pn(v);S.pets=S.pets.filter(p=>p.id!=v);S.ev=S.ev.filter(e=>e.pet!=v);S.docs=S.docs.filter(d=>d.pet!=v);delete S.kit[v];log('Удалён питомец '+n);closeM();location.hash='#/pets'},
  addEv:v=>S.pets.length?evForm(v?{pet:v}:{}):toast('Сначала добавьте питомца'),addEvDay:()=>S.pets.length?evForm({date:CM.sel,pet:CM.pet=='all'?S.pets[0].id:CM.pet}):toast('Сначала добавьте питомца'),
@@ -208,7 +210,7 @@ const ACT={
  kitAdd:()=>form('Своя позиция',[['name','Название','text','r'],['cat','Категория','select',Object.keys(BASE)]],d=>{S.kit[K.pet].push({id:uid(),cat:d.cat,name:d.name,have:false,custom:true})}),
  editMe:()=>form('Профиль',[['name','Имя','text','r'],['phone','Телефон','tel'],['email','Email','email'],['photo','Фото','file']],d=>{Object.assign(S.user,{name:d.name,phone:d.phone,email:d.email,photo:d.photo?.url||S.user.photo});log('Профиль обновлён')},S.user),
  setRem:(v,el)=>{S.set={rem:el.checked};save()},
- reseed:()=>openM('<h2>Сбросить данные?</h2><p>Ваши изменения будут заменены демо-данными.</p><button class="btn r" data-a=reseed2>Сбросить</button>'),reseed2:()=>{S=seed();save();closeM();location.hash='#/';render()},
+ reseed:()=>openM('<h2>Сбросить данные?</h2><p>Ваши изменения будут заменены демо-данными.</p><button class="btn r" data-a=reseed2>Сбросить</button>'),reseed2:()=>{S=Object.assign(seed(),{user:S.user});save();closeM();location.hash='#/';render()},
  wipe:()=>openM('<h2>Очистить всё?</h2><p>Профиль останется, остальное удалится.</p><button class="btn r" data-a=wipe2>Очистить</button>'),wipe2:()=>{S={...seed(),pets:[],ev:[],docs:[],ads:[],kit:{},fav:{clinic:[],ad:[],ev:[]},notes:[],log:['Данные очищены']};save();closeM();render()}};
 function tog(a,v){const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.type=='checkbox')return;const f=ACT[el.dataset.a];if(f){if(el.tagName!='A')e.preventDefault();f(el.dataset.v,el,e)}});
@@ -221,7 +223,24 @@ function render(){const h=location.hash.replace('#/','').split('/'),k=h[0]||'';c
  const link=(x,c)=>`<a href="#/${x[0]}" class="${x[0]==key?'on':''}${x[0]=='sos'?' sos':''}"><span>${x[2]}</span>${x[1]}</a>`;
  $('side').innerHTML='<div class=logo>🐾 PAWCARE</div>'+NAV.map(x=>link(x)).join('');$('bot').innerHTML=MOB.map(x=>link(x)).join('');
  const un=S.notes.filter(n=>!n.read).length;$('bell').textContent='🔔'+(un?' '+un:'');$('topav').innerHTML=S.user.photo?`<img class=av style="width:38px;height:38px;margin:0" src="${S.user.photo}" alt="Профиль">`:'<div class=av style="width:38px;height:38px;margin:0;font-size:18px">👤</div>';window.scrollTo(0,0)}
-addEventListener('hashchange',()=>{closeM();render()});render();
+/* === ПОДКЛЮЧЕНИЕ SUPABASE: вставьте свои значения вместо ВАШ... === */
+const SB_URL='https://lhbdzuakperoerzptzir.supabase.co.',SB_KEY='sb_publishable_oerkApVmfn-uTZurDUn-8A_bvVpaGT-';
+/* ================================================================= */
+let UID=null,SAVET;
+const sb=(window.supabase&&!/ВАШ/.test(SB_URL+SB_KEY))?window.supabase.createClient(SB_URL,SB_KEY):null;
+function authUI(msg=''){let a=document.getElementById('auth');if(!a){a=document.createElement('div');a.id='auth';a.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px';document.body.append(a)}
+ a.innerHTML=`<div class=card style="max-width:400px;width:100%"><h1>🐾 PAWCARE</h1><p class=mu>Войдите или создайте личный кабинет</p><form id=af><label>Имя (для регистрации)<input name=name></label><label>Email<input name=email type=email required></label><label>Пароль (от 6 символов)<input name=pw type=password minlength=6 required></label><p class=mu id=am>${E(msg)}</p><button class=btn>Войти</button> <button class="btn s" type=button id=su>Зарегистрироваться</button></form></div>`;
+ const f=a.querySelector('#af');f.onsubmit=e=>{e.preventDefault();doAuth(f,'in')};a.querySelector('#su').onclick=()=>f.reportValidity()&&doAuth(f,'up')}
+async function doAuth(f,mode){const v=Object.fromEntries(new FormData(f)),m=document.getElementById('am');m.textContent='Подождите…';
+ const r=mode=='up'?await sb.auth.signUp({email:v.email,password:v.pw,options:{data:{name:v.name}}}):await sb.auth.signInWithPassword({email:v.email,password:v.pw});
+ if(r.error)return m.textContent='Ошибка: '+r.error.message;
+ if(!r.data.session)return m.textContent='Проверьте почту, подтвердите адрес и войдите.';
+ await enter(r.data.session.user,v.name)}
+async function enter(u,name){UID=u.id;const{data}=await sb.from('app_data').select('data').eq('user_id',UID).maybeSingle();
+ if(data&&data.data)S=data.data;else{S={...seed(),pets:[],ev:[],docs:[],kit:{},fav:{clinic:[],ad:[],ev:[]},notes:[{id:uid(),t:'Добро пожаловать в PAWCARE! Добавьте первого питомца.',link:'#/pets',read:false}],log:['Аккаунт создан'],user:{name:name||u.user_metadata?.name||u.email.split('@')[0],phone:'',email:u.email,photo:null}};save()}
+ document.getElementById('auth')?.remove();render()}
+async function boot(){if(!sb)return render();const{data:{session}}=await sb.auth.getSession();session?await enter(session.user):authUI()}
+addEventListener('hashchange',()=>{closeM();render()});boot();
 </script>
 </body>
 </html>
