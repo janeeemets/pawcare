@@ -213,7 +213,7 @@ const ACT={
  reseed:()=>openM('<h2>Сбросить данные?</h2><p>Ваши изменения будут заменены демо-данными.</p><button class="btn r" data-a=reseed2>Сбросить</button>'),reseed2:()=>{S=Object.assign(seed(),{user:S.user});save();closeM();location.hash='#/';render()},
  wipe:()=>openM('<h2>Очистить всё?</h2><p>Профиль останется, остальное удалится.</p><button class="btn r" data-a=wipe2>Очистить</button>'),wipe2:()=>{S={...seed(),pets:[],ev:[],docs:[],ads:[],kit:{},fav:{clinic:[],ad:[],ev:[]},notes:[],log:['Данные очищены']};save();closeM();render()}};
 function tog(a,v){const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.type=='checkbox')return;const f=ACT[el.dataset.a];if(f){if(el.tagName!='A')e.preventDefault();f(el.dataset.v,el,e)}});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.type=='checkbox'||(el.dataset.a=='bg'&&e.target!=el))return;const f=ACT[el.dataset.a];if(f){if(el.tagName!='A')e.preventDefault();f(el.dataset.v,el,e)}});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.a&&el.type=='checkbox')ACT[el.dataset.a](el.dataset.v,el,e);if(el.dataset.i=='dd'){D.dist=el.value;$('dl').innerHTML=deedList()}});
 document.addEventListener('input',e=>{if(e.target.dataset.i=='dq'){D.q=e.target.value;$('dl').innerHTML=deedList()}});
 $('sf').onsubmit=e=>{e.preventDefault();const q=$('sq').value.toLowerCase().trim();if(!q)return;const f=(a,fn)=>a.filter(x=>fn(x).toLowerCase().includes(q));
@@ -224,7 +224,7 @@ function render(){const h=location.hash.replace('#/','').split('/'),k=h[0]||'';c
  $('side').innerHTML='<div class=logo>🐾 PAWCARE</div>'+NAV.map(x=>link(x)).join('');$('bot').innerHTML=MOB.map(x=>link(x)).join('');
  const un=S.notes.filter(n=>!n.read).length;$('bell').textContent='🔔'+(un?' '+un:'');$('topav').innerHTML=S.user.photo?`<img class=av style="width:38px;height:38px;margin:0" src="${S.user.photo}" alt="Профиль">`:'<div class=av style="width:38px;height:38px;margin:0;font-size:18px">👤</div>';window.scrollTo(0,0)}
 /* === ПОДКЛЮЧЕНИЕ SUPABASE: вставьте свои значения вместо ВАШ... === */
-const SB_URL='https://lhbdzuakperoerzptzir.supabase.co.',SB_KEY='sb_publishable_oerkApVmfn-uTZurDUn-8A_bvVpaGT-';
+const SB_URL='https://lhbdzuakperoerzptzir.supabase.co',SB_KEY='sb_publishable_oerkApVmfn-uTZurDUn-8A_bvVpaGT-';
 /* ================================================================= */
 let UID=null,SAVET;
 const sb=(window.supabase&&!/ВАШ/.test(SB_URL+SB_KEY))?window.supabase.createClient(SB_URL,SB_KEY):null;
